@@ -15,6 +15,22 @@
     --safe-left: env(safe-area-inset-left);
     --safe-right: env(safe-area-inset-right);
     --keyboard-height: 0px;
+    --glass-top: 0px;
+  }
+
+  /* iOS 26 paints a Liquid Glass scroll edge effect across the top of an
+     installed web app. It is anchored to the status bar but feathers well past
+     the safe-area inset, so a heading sitting immediately below the inset is
+     rendered blurred even with the screen scrolled to the top. Apple ships no
+     way to switch it off, and moving the webview out from under the status bar
+     does not move the effect. What is left is to keep anything worth reading
+     out of the band: below the inset we leave a strip of bare paper for the
+     glass to blur, roughly the height of a native navigation bar. Same fix, and
+     the same single value to tune, as Attend. */
+  @media (display-mode: standalone) {
+    :root {
+      --glass-top: 2.25rem;
+    }
   }
 
   /* Same iOS standalone-PWA height trick as Attend: 100dvh under-reports by the
@@ -88,10 +104,10 @@
     padding-bottom: calc(1rem + var(--safe-bottom));
   }
   .safe-top {
-    padding-top: calc(1rem + var(--safe-top));
+    padding-top: calc(1rem + var(--safe-top) + var(--glass-top));
   }
   .pt-safe {
-    padding-top: var(--safe-top);
+    padding-top: calc(var(--safe-top) + var(--glass-top));
   }
   .pb-safe {
     padding-bottom: var(--safe-bottom);
