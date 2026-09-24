@@ -152,6 +152,9 @@ export function AddSheet() {
       // ledger right in front of it.
       const rule = await createRecurringRule({
         merchant: merchant.trim() || (type === 'income' ? 'Income' : 'Payment'),
+        // canRepeat has already ruled out a transfer; this narrows the state's
+        // wider TxnType to the two directions a rule can have.
+        type: type === 'income' ? 'income' : 'expense',
         amount,
         account_id: accountId,
         category_id: categoryId,

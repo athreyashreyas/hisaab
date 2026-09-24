@@ -6,7 +6,7 @@ import { queryClient } from './lib/queryClient';
 import { router } from './router';
 import { useAccountStore } from './stores/accountStore';
 import { useSyncQueue } from './hooks/useSyncQueue';
-import { backfillNewDefaultCategories, rollOverdueRecurringRules } from './lib/repo';
+import { backfillNewDefaultCategories, postDueRecurringPayments } from './lib/repo';
 
 // The account gate renders exactly one of these based on status. The common cold
 // open — a returning device auto-unlocking straight to the app — needs none of
@@ -73,13 +73,13 @@ export default function App() {
 function UnlockedApp() {
   useSyncQueue();
   // Once-per-boot local housekeeping: pick up defaults added in newer versions
-  // (e.g. Education & learning) without a manual "restore defaults", and move
-  // any recurring rule whose due date has passed on to its next real date. Both
-  // are plain local writes that sync like anything else, and both no-op when
-  // there is nothing to do.
+  // (e.g. Education & learning) without a manual "restore defaults", and write
+  // the entries for any recurring payment that has come due since the last
+  // visit. Both are plain local writes that sync like anything else, and both
+  // no-op when there is nothing to do.
   useEffect(() => {
     void backfillNewDefaultCategories();
-    void rollOverdueRecurringRules();
+    void postDueRecurringPayments();
   }, []);
   return <RouterProvider router={router} />;
 }

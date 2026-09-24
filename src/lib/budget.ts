@@ -5,7 +5,7 @@
  * offline. Every amount is integer paise until it reaches lib/money.
  */
 import { DAY_MS, daysInMonth, dayOfMonth, midnight, monthBounds } from './dates';
-import { cadenceInterval, merchantKey, stepCadenceBack } from './recurrence';
+import { cadenceInterval, merchantKey, ruleType, stepCadenceBack } from './recurrence';
 import type { RecurringRule, Transaction } from '../types';
 
 function inRange(t: Transaction, start: number, end: number): boolean {
@@ -46,8 +46,10 @@ export function safeToSpend(
   const spentSoFar = month.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
 
   const settled = settledRuleIds(month, recurring);
+  // Only rules that pay out are bills. A salary set to repeat is a rule too, and
+  // counting it here subtracted the money it was about to add.
   const billsRemaining = recurring
-    .filter((r) => r.active && r.confirmed && !r.deleted_at)
+    .filter((r) => r.active && r.confirmed && !r.deleted_at && ruleType(r) === 'expense')
     .reduce((s, r) => s + r.amount * billOccurrencesLeft(r, settled, ref, start, end), 0);
 
   const amount = income - spentSoFar - billsRemaining - monthlyGoalSetAside;

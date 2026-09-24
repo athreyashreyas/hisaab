@@ -218,9 +218,9 @@ export const GUIDE: GuideSection[] = [
   {
     id: 'recurring',
     title: 'Recurring, your way',
-    summary: 'Rent, subscriptions and SIPs, counted before they arrive.',
+    summary: 'Rent, subscriptions and SIPs, counted before they arrive and logged when they do.',
     body: [
-      'Rent, a subscription, an SIP: anything that repeats can be scheduled so it counts toward "Bills to come" without you re-entering it. Set the amount, how often it repeats, and when it is next due.',
+      'Rent, a subscription, an SIP: anything that repeats can be scheduled once and then left alone. It counts toward "Bills to come" until its date, and on the day it is due Hisaab writes the entry for you, so the money shows in your spending and comes off the account. Type the bill in yourself and it will not be added twice.',
       'The cadence is yours to shape. Repeat every day, week, month or year, or set a custom interval like every 2 weeks or every 3 months. Hisaab spots regular bills in your spending too, and offers them for you to confirm.',
     ],
     steps: [

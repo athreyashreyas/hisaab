@@ -6,7 +6,7 @@
  * is its own module rather than living inside either.
  */
 import { DAY_MS, midnight } from './dates';
-import type { Cadence, Transaction } from '../types';
+import type { Cadence, RecurringRule, Transaction } from '../types';
 
 /** Normalise a possibly-undefined (legacy) interval to a whole number ≥ 1. */
 export function cadenceInterval(interval: number | undefined | null): number {
@@ -104,6 +104,14 @@ export function anchorFor(cadence: Cadence, date: number): number {
   return cadence === 'weekly' ? d.getDay() : d.getDate();
 }
 
+/**
+ * Which way a rule's money moves. Rules written before the field existed are
+ * bills, which is what every rule was at the time.
+ */
+export function ruleType(r: Pick<RecurringRule, 'type'>): 'expense' | 'income' {
+  return r.type === 'income' ? 'income' : 'expense';
+}
+
 /** Rough monthly-equivalent cost of a recurring rule, for a "committed/mo" total. */
 export function monthlyEquivalent(amount: number, cadence: Cadence, interval = 1): number {
   const n = cadenceInterval(interval);
@@ -132,6 +140,74 @@ export function cadenceLabel(cadence: Cadence, interval = 1): string {
   const n = cadenceInterval(interval);
   if (n === 1) return CADENCE_EVERY[cadence];
   return `Every ${n} ${CADENCE_UNIT[cadence]}s`;
+}
+
+// --- posting --------------------------------------------------------------
+
+/**
+ * How far back a rule will post occurrences it slept through. An install left
+ * closed for a season should pick up the bills of the last few months, not
+ * reconstruct a year of rent nobody can now remember paying.
+ */
+export const POST_BACKFILL_DAYS = 92;
+
+/** Safety net on the loop below, which a daily rule can otherwise run hot. */
+const MAX_POSTINGS_PER_RUN = 200;
+
+export interface DuePostings {
+  /** Occurrence dates that still need an entry, oldest first. */
+  dates: number[];
+  /** Where `next_due` lands once these are posted. */
+  next: number;
+}
+
+/**
+ * The occurrences of a rule that have come due and have nothing in the ledger
+ * to show for them.
+ *
+ * A rule on its own is a forecast: it fed "Bills to come" and then rolled
+ * silently on to its next date, so rent never reached the month's spending, its
+ * category, or the account it left. Posting each occurrence as it arrives is
+ * what makes a recurring payment behave like the payment it is.
+ *
+ * Nothing is posted twice. An entry already carrying this rule's id settles its
+ * occurrence outright, and so does one typed in by hand for the same payee on
+ * the same account within a few days of the date — which is how most bills are
+ * really recorded. Daily rules take no such window, since consecutive
+ * occurrences are a day apart and a window would swallow the next one.
+ */
+export function duePostings(
+  rule: RecurringRule,
+  txns: Transaction[],
+  ref = new Date()
+): DuePostings {
+  const today = midnight(ref);
+  if (rule.deleted_at || !rule.active || !rule.confirmed || rule.next_due > today) {
+    return { dates: [], next: rule.next_due };
+  }
+
+  const floor = today - POST_BACKFILL_DAYS * DAY_MS;
+  const window = rule.cadence === 'daily' ? 0 : 3 * DAY_MS;
+  const kind = ruleType(rule);
+  const payee = merchantKey(rule.merchant);
+
+  const covered = txns.filter(
+    (t) =>
+      !t.deleted_at &&
+      (t.recurring_id === rule.id ||
+        (t.type === kind && t.account_id === rule.account_id && merchantKey(t.merchant) === payee))
+  );
+
+  const dates: number[] = [];
+  let at = rule.next_due;
+  let guard = 0;
+  while (at <= today && guard++ < MAX_POSTINGS_PER_RUN) {
+    if (at >= floor && !covered.some((t) => Math.abs(t.date - at) <= window)) dates.push(at);
+    const stepped = stepCadence(at, rule.cadence, rule.interval, rule.anchor);
+    if (stepped <= at) break; // a cadence that cannot advance would spin here
+    at = stepped;
+  }
+  return { dates, next: at };
 }
 
 // --- detection ------------------------------------------------------------

@@ -8,6 +8,7 @@ import { Icon } from '../components/ui/Icon';
 import { Money } from '../components/ui/Money';
 import { Badge } from '../components/ui/Badge';
 import { TrendChart, type TrendPoint } from '../components/finance/TrendChart';
+import { CategoryDonut, type CategoryArc } from '../components/finance/CategoryDonut';
 import { PaceBar } from '../components/finance/PaceBar';
 import { Segmented } from '../components/add/Pickers';
 import {
@@ -26,6 +27,7 @@ import {
   merchantKey,
   monthlyEquivalent,
   rollForward,
+  ruleType,
   type DetectedRule,
 } from '../lib/recurrence';
 import { monthBounds } from '../lib/dates';
@@ -66,6 +68,19 @@ export function InsightsPage() {
   const slices = categoryBreakdown(txns, start, end, new Set(categoryMap.keys()));
   const spentTotal = slices.reduce((s, x) => s + x.total, 0);
 
+  // The ring and the list read from the same slices, so a colour, a name and an
+  // amount can never disagree between them.
+  const arcs: CategoryArc[] = slices.map((s) => {
+    const cat = s.categoryId ? categoryMap.get(s.categoryId) : undefined;
+    return {
+      key: s.categoryId ?? 'none',
+      name: cat?.name ?? 'Uncategorised',
+      color: cat?.color ?? '#6B6960',
+      total: s.total,
+      share: s.share,
+    };
+  });
+
   // Answer-first figures for the hero: month total (above), its month-over-month
   // change, and the running daily average.
   const lastSpent = useMemo(
@@ -95,7 +110,10 @@ export function InsightsPage() {
   const confirmed = rules.filter((r) => r.confirmed && r.active);
   const knownMerchants = new Set(rules.map((r) => merchantKey(r.merchant)));
   const suggestions = detected.filter((d) => !knownMerchants.has(merchantKey(d.merchant)));
-  const monthlyCommitted = confirmed.reduce(
+  // What goes out every month, so a salary set to repeat doesn't read as a
+  // commitment.
+  const bills = confirmed.filter((r) => ruleType(r) === 'expense');
+  const monthlyCommitted = bills.reduce(
     (s, r) => s + monthlyEquivalent(r.amount, r.cadence, r.interval),
     0
   );
@@ -184,37 +202,42 @@ export function InsightsPage() {
       {spentTotal > 0 && (
         <>
           <SectionHeader title="By category" subtle />
-          <Card className="divide-y divide-parchment-200 overflow-hidden">
-            {slices.map((s) => {
-              const cat = s.categoryId ? categoryMap.get(s.categoryId) : undefined;
-              const lastVal = lastByCat.get(s.categoryId) ?? 0;
-              const delta = lastVal > 0 ? (s.total - lastVal) / lastVal : null;
-              return (
-                <div key={s.categoryId ?? 'none'} className="flex items-center gap-3 px-4 py-3">
-                  <span
-                    className="grid h-8 w-8 place-items-center rounded-[9px]"
-                    style={{ backgroundColor: `${cat?.color ?? '#6B6960'}22`, color: cat?.color ?? '#6B6960' }}
-                  >
-                    <Icon name={cat?.icon ?? 'circle-dashed'} size={15} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-[13.5px] font-semibold text-ink-900">
-                        {cat?.name ?? 'Uncategorised'}
-                      </span>
-                      {delta !== null && Math.abs(delta) >= 0.01 && <DeltaChip delta={delta} />}
+          {/* One card: the ring, then the same categories as rows under it, so
+              the list doubles as the legend. */}
+          <Card className="overflow-hidden">
+            <CategoryDonut data={arcs} total={spentTotal} />
+            <div className="mt-2 divide-y divide-parchment-200 border-t border-parchment-200">
+              {slices.map((s) => {
+                const cat = s.categoryId ? categoryMap.get(s.categoryId) : undefined;
+                const lastVal = lastByCat.get(s.categoryId) ?? 0;
+                const delta = lastVal > 0 ? (s.total - lastVal) / lastVal : null;
+                return (
+                  <div key={s.categoryId ?? 'none'} className="flex items-center gap-3 px-4 py-3">
+                    <span
+                      className="grid h-8 w-8 place-items-center rounded-[9px]"
+                      style={{ backgroundColor: `${cat?.color ?? '#6B6960'}22`, color: cat?.color ?? '#6B6960' }}
+                    >
+                      <Icon name={cat?.icon ?? 'circle-dashed'} size={15} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-[13.5px] font-semibold text-ink-900">
+                          {cat?.name ?? 'Uncategorised'}
+                        </span>
+                        {delta !== null && Math.abs(delta) >= 0.01 && <DeltaChip delta={delta} />}
+                      </div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-parchment-200">
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${Math.round(s.share * 100)}%`, backgroundColor: cat?.color ?? '#6B6960' }}
+                        />
+                      </div>
                     </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-parchment-200">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${Math.round(s.share * 100)}%`, backgroundColor: cat?.color ?? '#6B6960' }}
-                      />
-                    </div>
+                    <Money paise={s.total} className="text-[13.5px] font-semibold text-ink-900" />
                   </div>
-                  <Money paise={s.total} className="text-[13.5px] font-semibold text-ink-900" />
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </Card>
         </>
       )}
@@ -239,7 +262,7 @@ export function InsightsPage() {
         subtle
         action={
           <div className="flex items-center gap-3">
-            {confirmed.length > 0 && (
+            {bills.length > 0 && (
               <span className="text-[12px] tabular-nums text-ink-500">
                 {formatINR(monthlyCommitted)}/mo committed
               </span>

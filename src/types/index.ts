@@ -179,6 +179,12 @@ export interface RecurringRule extends SyncMeta {
   id: ID;
   merchant: string;
   amount: number; // paise, expected
+  /**
+   * Which way the money moves: a bill, subscription or SIP going out, or a
+   * salary / rent coming in. Rules written before this field existed carry no
+   * value at all, so read it through `ruleType` rather than directly.
+   */
+  type: 'expense' | 'income';
   category_id: ID | null;
   account_id: ID;
   cadence: Cadence;

@@ -22,6 +22,23 @@ export interface Release {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.12.0',
+    date: '2026-09-25',
+    title: 'Bills that actually leave the account',
+    notes: [
+      'A recurring payment now writes itself into your ledger on the day it is due. Rent, a subscription, a SIP: it lands as a real entry, counts in the month\u2019s spending, shows up in its category, and comes off the account it goes out of. Until now a rule only ever predicted the bill and then quietly moved on, so the money left your bank and left no mark here.',
+      'Nothing gets counted twice. If you have already typed the bill in yourself, or logged it a day or two either side of its date, Hisaab leaves it alone. Entries it wrote are ordinary entries, so you can edit the amount or delete one like anything else.',
+      'Come back after a few weeks away and the bills you missed are waiting, up to the last three months of them. A rule that has been asleep longer than that moves on to its next real date instead of inventing a year of history.',
+      'A salary you set to repeat is treated as money coming in. It no longer counts against "Bills to come", where it used to be subtracted as though it were a payment.',
+      'Insights shows the month as a ring. "By category" now opens with a donut of where the money went, with the month total in the middle, and the list underneath doubles as its key.',
+    ],
+    howTo: [
+      'Open Insights and look under "By category" for the new ring.',
+      'Check Recurring on the same screen: each rule posts its entry on the date shown.',
+    ],
+    art: 'recurring',
+  },
+  {
     version: '0.11.0',
     date: '2026-08-17',
     major: true,

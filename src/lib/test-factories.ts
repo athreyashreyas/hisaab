@@ -136,6 +136,7 @@ export function makeRule(overrides: Partial<RecurringRule> = {}): RecurringRule 
   return {
     id: nextId(),
     merchant: 'Rent',
+    type: 'expense',
     amount: rupees(25_000),
     category_id: null,
     account_id: 'acc-1',

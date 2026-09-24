@@ -12,7 +12,7 @@
 import { db } from './db';
 import { DEFAULT_CATEGORIES, ACCENT_PALETTE } from './categories';
 import { midnight } from './dates';
-import { rollForward } from './recurrence';
+import { duePostings, ruleType } from './recurrence';
 import type {
   Account,
   Category,
@@ -379,10 +379,11 @@ export async function createRecurringRule(
     RecurringRule,
     'merchant' | 'amount' | 'category_id' | 'account_id' | 'cadence' | 'anchor' | 'next_due'
   > &
-    Partial<Pick<RecurringRule, 'confirmed' | 'active' | 'interval'>>
+    Partial<Pick<RecurringRule, 'confirmed' | 'active' | 'interval' | 'type'>>
 ): Promise<RecurringRule> {
   const rule: RecurringRule = {
     id: newId(),
+    type: 'expense',
     confirmed: false,
     active: true,
     interval: 1,
@@ -405,22 +406,41 @@ export async function deleteRecurringRule(id: ID): Promise<void> {
 }
 
 /**
- * Advance any active rule whose due date has already gone by to its next real
- * occurrence. Nothing else moves `next_due` after a rule is created, so a
- * monthly rent set up in March still read "next 3 Mar" in July, and the same
- * stale date fed "bills to come". Runs once per boot behind the vault.
+ * Write the entries for every recurring payment that has come due, and move each
+ * rule on to its next date. Runs once per boot behind the vault.
  *
- * Only rules that actually move are written, so a boot with nothing overdue
- * queues no sync at all.
+ * A rule used to be forecast only: it fed "Bills to come" and then rolled
+ * silently past its date, so rent left the account in real life and left no
+ * trace here — not in the month's spending, not in its category, not in the
+ * balance. Now each occurrence lands in the ledger as a real entry stamped with
+ * the rule it came from, so the money is counted exactly once and can be edited
+ * or deleted like anything else.
+ *
+ * `duePostings` decides what is owed and skips anything already recorded, by
+ * hand or otherwise; nothing here writes unless it has something to write, so a
+ * boot with nothing due queues no sync at all.
  */
-export async function rollOverdueRecurringRules(ref = new Date()): Promise<void> {
-  const rules = await db.recurring_rules.toArray();
-  const today = midnight(ref);
+export async function postDueRecurringPayments(ref = new Date()): Promise<void> {
+  const [rules, txns] = await Promise.all([
+    db.recurring_rules.toArray(),
+    db.transactions.toArray(),
+  ]);
+
   for (const r of rules) {
-    if (r.deleted_at || !r.active || r.next_due >= today) continue;
-    const next = rollForward(r.next_due, r.cadence, r.interval, ref, r.anchor);
-    if (next === r.next_due) continue;
-    await updateRecurringRule(r.id, { next_due: next });
+    const { dates, next } = duePostings(r, txns, ref);
+    for (const date of dates) {
+      await createTransaction({
+        type: ruleType(r),
+        amount: r.amount,
+        account_id: r.account_id,
+        category_id: r.category_id,
+        merchant: r.merchant,
+        date,
+        source: 'recurring',
+        recurring_id: r.id,
+      });
+    }
+    if (next !== r.next_due) await updateRecurringRule(r.id, { next_due: next });
   }
 }
 

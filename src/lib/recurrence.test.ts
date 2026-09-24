@@ -4,14 +4,16 @@ import {
   cadenceInterval,
   cadenceLabel,
   detectRecurring,
+  duePostings,
   firstDueFromToday,
   merchantKey,
   monthlyEquivalent,
   rollForward,
+  ruleType,
   stepCadence,
   stepCadenceBack,
 } from './recurrence';
-import { makeTransaction, rupees } from './test-factories';
+import { makeRule, makeTransaction, rupees } from './test-factories';
 import { isoDay } from './dates';
 
 const at = (iso: string) => new Date(`${iso}T00:00:00`);
@@ -385,5 +387,135 @@ describe('detectRecurring', () => {
       ]),
     ]);
     expect(found.map((r) => r.merchant).sort()).toEqual(['Netflix', 'Rent']);
+  });
+});
+
+
+describe('ruleType', () => {
+  it('reads a rule written before the field existed as a bill', () => {
+    const legacy = makeRule();
+    delete (legacy as Partial<typeof legacy>).type;
+    expect(ruleType(legacy)).toBe('expense');
+  });
+
+  it('keeps a salary on the income side', () => {
+    expect(ruleType(makeRule({ type: 'income' }))).toBe('income');
+  });
+});
+
+describe('duePostings', () => {
+  const TODAY = at('2026-03-15');
+  const rent = (o = {}) =>
+    makeRule({ merchant: 'Rent', amount: rupees(25_000), anchor: 1, next_due: on('2026-03-01'), ...o });
+
+  it('posts the occurrence whose date has arrived, and moves the rule on', () => {
+    const { dates, next } = duePostings(rent(), [], TODAY);
+    expect(dates.map(isoDay)).toEqual(['2026-03-01']);
+    expect(isoDay(next)).toBe('2026-04-01');
+  });
+
+  it('leaves a rule whose date is still ahead completely alone', () => {
+    const r = rent({ next_due: on('2026-04-01') });
+    expect(duePostings(r, [], TODAY)).toEqual({ dates: [], next: on('2026-04-01') });
+  });
+
+  it('posts a bill due today, since that is the day the money goes', () => {
+    const r = rent({ next_due: on('2026-03-15') });
+    expect(duePostings(r, [], TODAY).dates.map(isoDay)).toEqual(['2026-03-15']);
+  });
+
+  it('catches up every occurrence missed while the app was closed', () => {
+    const r = rent({ next_due: on('2026-01-01') });
+    expect(duePostings(r, [], TODAY).dates.map(isoDay)).toEqual([
+      '2026-01-01',
+      '2026-02-01',
+      '2026-03-01',
+    ]);
+  });
+
+  it('does not reconstruct a year of bills for a long-dormant install', () => {
+    // Only the last quarter is recoverable; the rule still lands on its next
+    // real date rather than staying stuck in the past.
+    const r = rent({ next_due: on('2024-06-01') });
+    const { dates, next } = duePostings(r, [], TODAY);
+    expect(dates.map(isoDay)).toEqual(['2026-01-01', '2026-02-01', '2026-03-01']);
+    expect(isoDay(next)).toBe('2026-04-01');
+  });
+
+  it('skips an occurrence it has already written', () => {
+    const r = rent();
+    const posted = makeTransaction({
+      merchant: 'Rent',
+      date: on('2026-03-01'),
+      recurring_id: r.id,
+      source: 'recurring',
+    });
+    expect(duePostings(r, [posted], TODAY).dates).toEqual([]);
+  });
+
+  it('skips an occurrence the user typed in themselves a day or two off', () => {
+    // Most bills are simply entered when they leave the account. Posting on top
+    // of that would count the rent twice.
+    const r = rent();
+    const byHand = makeTransaction({
+      merchant: 'rent',
+      account_id: r.account_id,
+      amount: rupees(25_000),
+      date: on('2026-03-03'),
+    });
+    expect(duePostings(r, [byHand], TODAY).dates).toEqual([]);
+  });
+
+  it('still posts when the hand-typed entry is for another account', () => {
+    const r = rent();
+    const elsewhere = makeTransaction({
+      merchant: 'Rent',
+      account_id: 'some-other-account',
+      date: on('2026-03-01'),
+    });
+    expect(duePostings(r, [elsewhere], TODAY).dates.map(isoDay)).toEqual(['2026-03-01']);
+  });
+
+  it('holds a daily rule to one entry per day rather than swallowing a run', () => {
+    const r = makeRule({
+      merchant: 'Chai',
+      cadence: 'daily',
+      amount: rupees(30),
+      next_due: on('2026-03-12'),
+    });
+    const { dates, next } = duePostings(r, [], TODAY);
+    expect(dates.map(isoDay)).toEqual(['2026-03-12', '2026-03-13', '2026-03-14', '2026-03-15']);
+    expect(isoDay(next)).toBe('2026-03-16');
+  });
+
+  it('writes nothing for a rule that is paused, unconfirmed or deleted', () => {
+    for (const patch of [{ active: false }, { confirmed: false }, { deleted_at: on('2026-02-01') }]) {
+      const r = rent(patch);
+      expect(duePostings(r, [], TODAY)).toEqual({ dates: [], next: r.next_due });
+    }
+  });
+
+  it('posts an income rule as income, not as a bill it happens to match', () => {
+    // The payee match is direction-aware: a salary is not settled by a payment
+    // to the same name.
+    const salary = makeRule({ merchant: 'Acme Payroll', type: 'income', next_due: on('2026-03-01') });
+    const spend = makeTransaction({
+      type: 'expense',
+      merchant: 'Acme Payroll',
+      account_id: salary.account_id,
+      date: on('2026-03-01'),
+    });
+    expect(duePostings(salary, [spend], TODAY).dates.map(isoDay)).toEqual(['2026-03-01']);
+  });
+
+  it('ignores a deleted entry when deciding what is already covered', () => {
+    const r = rent();
+    const binned = makeTransaction({
+      merchant: 'Rent',
+      account_id: r.account_id,
+      date: on('2026-03-01'),
+      deleted_at: on('2026-03-02'),
+    });
+    expect(duePostings(r, [binned], TODAY).dates.map(isoDay)).toEqual(['2026-03-01']);
   });
 });
