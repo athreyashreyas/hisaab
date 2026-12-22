@@ -15,8 +15,9 @@ import { UpdateOverlay } from '../ui/UpdateOverlay';
  * scroller, and a plain nested div does the actual scrolling. Put the inset on
  * the scrolling element (or on its content) and the padding scrolls away with
  * the content, sliding it under the status bar's clock and battery. The bottom
- * nav is a normal flex child rather than position:fixed, so it sits flush to the
- * true bottom without fighting the dynamic viewport.
+ * nav floats over the end of the scroller, absolute within this frame rather than
+ * position:fixed, so it doesn't fight the dynamic viewport; pb-nav leaves the room
+ * a page needs to scroll clear of it.
  */
 export function AppShell() {
   const { pathname } = useLocation();
@@ -32,10 +33,10 @@ export function AppShell() {
     <div className="flex h-full w-full overflow-hidden bg-parchment-100">
       <SideNav />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-safe pl-safe pr-safe">
           <div ref={scrollerRef} className="scroll-ios min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-2xl px-4 pb-28 md:pb-10">
+            <div className="mx-auto w-full max-w-2xl px-4 pb-nav md:pb-10">
               <Outlet />
             </div>
           </div>

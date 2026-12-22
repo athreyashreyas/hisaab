@@ -1,51 +1,68 @@
 import { Link, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { Icon } from '../ui/Icon';
-import { navItems, isNavItemActive, type NavItem } from './navItems';
+import { navItems, isNavItemActive } from './navItems';
 import { cn } from '../../lib/cn';
 
 /**
  * Phone bottom nav: five equal destinations, Settings on the right. The add
- * button used to sit in the centre slot; it's now a floating button over the
- * bottom-right corner (see Fab), so this bar is purely for navigation.
+ * button is a floating button over the bottom-right corner (see Fab), so this
+ * bar is purely for navigation.
+ *
+ * It floats: a rounded capsule clear of every screen edge, with the page
+ * scrolling on underneath. One highlight slides between the tabs. They are all
+ * the same width, so it is one tab wide and moves in whole multiples of itself.
  *
  * Active state is computed from the location rather than left to NavLink,
  * because a tab can own screens that don't sit under its path — Money owns
  * Goals, Invest and Accounts — and NavLink only ever matches its own `to`.
  *
- * Not position:fixed — it's a flex child of the shell, so it stays flush to the
- * true bottom of the visible viewport, and pb-safe (via .bottom-nav) keeps the
- * labels above the home indicator.
+ * Not position:fixed — it's absolute inside the shell, so it can't drift during
+ * iOS momentum scrolling. --nav-gap (index.css) keeps it off the home indicator.
  */
 export function BottomNav() {
   const { pathname } = useLocation();
+  const activeIndex = navItems.findIndex((item) => isNavItemActive(item, pathname));
 
   return (
     <nav
       aria-label="Primary"
-      className="bottom-nav flex shrink-0 items-stretch justify-around border-t border-parchment-200 bg-parchment-50 pl-[max(0.25rem,var(--safe-left))] pr-[max(0.25rem,var(--safe-right))] shadow-[0_-2px_10px_rgba(26,26,24,0.05)] md:hidden"
+      className="floating-nav pointer-events-none absolute inset-x-0 bottom-0 z-20 px-5 md:hidden"
     >
-      {navItems.map((item) => (
-        <NavItemLink key={item.to} item={item} active={isNavItemActive(item, pathname)} />
-      ))}
+      <div className="pointer-events-auto mx-auto h-[var(--nav-h)] max-w-sm rounded-full border border-parchment-300/80 bg-parchment-50/90 p-1 shadow-[0_12px_32px_-8px_rgba(35,25,15,0.30),0_2px_8px_rgba(35,25,15,0.08)] backdrop-blur-xl">
+        <div className="relative flex h-full">
+          {activeIndex >= 0 && (
+            <span
+              aria-hidden
+              className={cn(
+                'absolute inset-y-0 left-0 rounded-full bg-teal-100/80 shadow-[inset_0_1px_3px_rgba(35,25,15,0.14)]',
+                'transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+              )}
+              style={{
+                width: `${100 / navItems.length}%`,
+                transform: `translateX(${activeIndex * 100}%)`,
+              }}
+            />
+          )}
+          {navItems.map((item, i) => {
+            const active = i === activeIndex;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold',
+                  'transition duration-200 active:scale-95',
+                  active ? 'text-teal-700' : 'text-ink-300 active:bg-parchment-200'
+                )}
+              >
+                <Icon name={item.icon} size={21} strokeWidth={active ? 2.4 : 2} />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
     </nav>
-  );
-}
-
-function NavItemLink({ item, active }: { item: NavItem; active: boolean }) {
-  return (
-    <Link
-      to={item.to}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] font-semibold transition-colors',
-        active ? 'text-teal-600' : 'text-ink-250'
-      )}
-    >
-      <motion.span whileTap={{ scale: 0.9 }} className="flex items-center justify-center">
-        <Icon name={item.icon} size={21} strokeWidth={active ? 2.4 : 2} />
-      </motion.span>
-      {item.label}
-    </Link>
   );
 }

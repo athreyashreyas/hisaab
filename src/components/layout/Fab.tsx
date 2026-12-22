@@ -19,7 +19,7 @@ export function Fab({ className }: { className?: string }) {
       whileTap={{ scale: 0.92 }}
       aria-label="Add transaction"
       className={cn(
-        'fixed bottom-[calc(5rem+var(--safe-bottom))] right-[calc(1.25rem+var(--safe-right))] z-30',
+        'fixed bottom-[calc(5.5rem+var(--safe-bottom))] right-[calc(1.25rem+var(--safe-right))] z-30',
         'grid h-14 w-14 place-items-center rounded-fab bg-teal-500 text-white shadow-lg',
         'hover:bg-teal-600 md:hidden',
         className

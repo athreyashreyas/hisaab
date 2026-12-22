@@ -22,6 +22,14 @@ export interface Release {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '0.12.1',
+    date: '2026-12-23',
+    title: 'A bar that floats',
+    notes: [
+      'The bar at the bottom has come away from the edge of the screen. It floats a little higher now, where your thumb already is, and a soft highlight slides to the tab you pick.',
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-09-25',
     title: 'Bills that actually leave the account',
