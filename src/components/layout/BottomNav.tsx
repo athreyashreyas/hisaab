@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
 import { navItems, isNavItemActive } from './navItems';
 import { cn } from '../../lib/cn';
+import { softTick, TapTick } from './TapTick';
 
 /**
  * Phone bottom nav: five equal destinations, Settings on the right. The add
@@ -28,14 +29,14 @@ export function BottomNav() {
       aria-label="Primary"
       className="floating-nav pointer-events-none absolute inset-x-0 bottom-0 z-20 px-5 md:hidden"
     >
-      <div className="pointer-events-auto mx-auto h-[var(--nav-h)] max-w-sm rounded-full border border-parchment-300/80 bg-parchment-50/90 p-1 shadow-[0_12px_32px_-8px_rgba(35,25,15,0.30),0_2px_8px_rgba(35,25,15,0.08)] backdrop-blur-xl">
+      <div className="pointer-events-auto mx-auto h-[var(--nav-h)] max-w-sm rounded-full border border-parchment-300/80 bg-parchment-50/90 p-1 shadow-[0_12px_32px_-8px_rgba(35,25,15,0.30),0_2px_8px_rgba(35,25,15,0.08)] backdrop-blur-xl" onClick={softTick}>
         <div className="relative flex h-full">
           {activeIndex >= 0 && (
             <span
               aria-hidden
               className={cn(
                 'absolute inset-y-0 left-0 rounded-full bg-teal-100/80 shadow-[inset_0_1px_3px_rgba(35,25,15,0.14)]',
-                'transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+                'transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none'
               )}
               style={{
                 width: `${100 / navItems.length}%`,
@@ -52,12 +53,13 @@ export function BottomNav() {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold',
-                  'transition duration-200 active:scale-95',
-                  active ? 'text-teal-700' : 'text-ink-300 active:bg-parchment-200'
+                  'tab-soft transition-colors duration-300',
+                  active ? 'text-teal-700' : 'text-ink-300 active:bg-parchment-200/60'
                 )}
               >
                 <Icon name={item.icon} size={21} strokeWidth={active ? 2.4 : 2} />
-                {item.label}
+                <span>{item.label}</span>
+                <TapTick />
               </Link>
             );
           })}
